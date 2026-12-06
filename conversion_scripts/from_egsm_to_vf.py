@@ -37,10 +37,10 @@ def convert(src_file_path, dest_file_path):
                 edges_dict[src].append(dest)
                 num_edges += 1
 
-    print(edges_dict) 
+    # print(edges_dict) 
     
     # start convertion
-    print(dest_file_path)
+    # print(dest_file_path)
     with open(dest_file_path, 'w') as f:
         
         # write number of nodes
@@ -64,49 +64,51 @@ def convert(src_file_path, dest_file_path):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--src_folder_path', type=str,
-                        default='/graph-matching-analysis/baseline_algorithms/Database/EGSM_datasets_and_querysets/enron/label_16')
-    parser.add_argument('--dest_folder_path', type=str,
-                        default='/dataset/DBLP/EGSM_datasets_and_querysets')
+    parser.add_argument('--src_folder_path', 
+                        type=str,
+                        default='/home/frosa/dataset/EGSM_GRAPHS/dblp')
+    parser.add_argument('--dest_folder_path', 
+                        type=str,
+                        default='/home/frosa/dataset/EGSM_GRAPHS/dblp/VF_format')
     parser.add_argument('--graph_path', type=str,
                         default='')
     args = parser.parse_args()
 
-    print(f"Loading files from {args.src_folder_path}")
-    
-    dataset_name =args.src_folder_path.split('/')[-2]
-    print(f"Dataset name: {dataset_name}")
-    label_size = args.src_folder_path.split('/')[-1].split('_')[-1]
-    print(f"\tLabel size: {label_size}")
-   
-    # check folders with query size
-    folders_different_query_size = glob.glob(os.path.join(args.src_folder_path, 'query_graph') + '/*')
-    
-    # print(f"Found {len(folders_different_query_size)} folders with different query sizes")
-    
-    for folder_query_size in folders_different_query_size:
-        print(f"\t\t{folder_query_size}")
-        query_size = folder_query_size.split('/')[-1]
-        # find queries in folder
-        queries = glob.glob(folder_query_size + '/*')
-        # print(f"\t\t\tFound {len(queries)} queries")
-        
-        # convert queries
-        for query in queries:
-            print(f"\t{query}")
-            query_name = query.split('/')[-1]
+    os.makedirs(args.dest_folder_path, exist_ok=True)
 
-            # create folder for converted queries
-            dest_file_path = os.path.join(args.dest_folder_path, dataset_name, f"label_{label_size}", "query_graph", query_size)
-            os.makedirs(dest_file_path, exist_ok=True)
-            dest_file_path = os.path.join(dest_file_path, query_name + '.sub.grf')
-            
-            convert(query, dest_file_path)
+    # Convert EGSM graphs to VF-Format and save them in the destination folder
+    label_folders = glob.glob(os.path.join(args.src_folder_path, 'label_*'))
     
-    # convert data graph
-    print(f"Converting data graph")
-    data_path = os.path.join(args.src_folder_path, 'data.graph')
-    print(data_path)
-    data_path_dest = os.path.join(args.dest_folder_path, dataset_name, f"label_{label_size}", "data.grf")
-    convert(data_path, data_path_dest)
-    
+    for label_folder in label_folders:
+        print(f"Processing {label_folder}...")
+        label_folder_name = os.path.basename(label_folder)
+        dest_path = os.path.join(args.dest_folder_path, label_folder_name)
+        os.makedirs(dest_path, exist_ok=True)
+        
+        # 1. Convert data graphs
+        data_graphs = glob.glob(os.path.join(label_folder, 'data.graph'))
+        if len(data_graphs) == 0:
+            print(f"No data.graph file found in {label_folder}")
+            raise FileNotFoundError(f"No data.graph file found in {label_folder}")
+        else:
+            for data_graph in data_graphs:
+                dest_file_path = os.path.join(dest_path, 'data.grf')
+                convert(data_graph, dest_file_path)
+        
+        # 2. Convert query graphs
+        query_graphs_folder = os.path.join(label_folder, 'query_graph')
+        query_size_folders = glob.glob(os.path.join(query_graphs_folder, '*'))
+        if len(query_size_folders) == 0:
+            print(f"No query_graph file found in {label_folder}")
+            raise FileNotFoundError(f"No query_graph file found in {label_folder}")
+        else:
+            for query_graph in query_size_folders:
+                query_size = os.path.basename(query_graph)
+                dest_query_size_folder = os.path.join(dest_path, 'query_graph', query_size)
+                os.makedirs(dest_query_size_folder, exist_ok=True)
+                query_graph_files = glob.glob(os.path.join(query_graph, 'Q_*'))
+                
+                for query_graph_file in query_graph_files:
+                    query_graph_file_name = os.path.basename(query_graph_file)
+                    dest_query_graph_file_path = os.path.join(dest_query_size_folder, f"{query_graph_file_name}.sub.grf")
+                    convert(query_graph_file, dest_query_graph_file_path)

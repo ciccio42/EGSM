@@ -65,10 +65,13 @@ def run_egsm(exe_path: str, res_dir: str, log_file: str, error_file: str, query_
             
             with open(error_file, 'r') as f:
                 rows = f.readlines()
-            
+                print(rows)
+                
             error_str = ''
             for row in rows:
                 error_str += row
+            if len(rows) == 0:
+                error_str = 'Segmentation fault'
                 
             print(f"Error info {error_str}")   
             
@@ -95,18 +98,24 @@ def run_egsm(exe_path: str, res_dir: str, log_file: str, error_file: str, query_
    
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--database_foder', type=str,
+    parser.add_argument('--database_folder', type=str,
                         default='/dataset/DBLP/EGSM_format')
     parser.add_argument('--bin_path', type=str, default='/graph-matching-analysis/baseline_algorithms/EGSM/build/EGSM')
     parser.add_argument('--dataset_name', type=str,
                         default='DBLP')
-    parser.add_argument('--resume', type=bool, default=False)
+    parser.add_argument('--resume', type=int, default=0)
     parser.add_argument('--resume_file', type=str, default='')
     parser.add_argument('--query_size', type=int, default=8)
     parser.add_argument('--cuda_indx', type=int, default=1)
     
     args = parser.parse_args()
     
+
+    # debugpy.listen(('0.0.0.0', 5678))
+    # print("Waiting for debugger attach...")
+    # debugpy.wait_for_client()
+    # print("Debugger attached")
+
     # get the paths to query graphs
     print(f"Query Size: {args.query_size} - Cuda Index: {args.cuda_indx}")
     
@@ -119,13 +128,13 @@ if __name__ == '__main__':
         
     
     print(f"Testing Query Size: {args.query_size}")
-    if args.dataset_name == 'DBLP':
-        query_folder = f"{args.database_foder}/{args.query_size}"
+    if args.dataset_name == 'DBLP' or args.dataset_name == 'web_Google':
+        query_folder = f"{args.database_folder}/{args.query_size}"
         query_folder = f"{query_folder}/node_induced"
         # query_folder = f"{query_folder}/node_induced"
         LABEL_SIZE = ['original_labels', 'label_64', 'label_32', 'label_16', 'label_8', 'label_4', 'label_2'] 
     elif args.dataset_name == 'enron' or args.dataset_name == 'dblp':
-        query_folder = os.path.join(args.database_foder, "query_graph", f"{args.query_size}")
+        query_folder = os.path.join(args.database_folder, "query_graph", f"{args.query_size}")
         LABEL_SIZE = ['-1']
     
     
@@ -139,24 +148,31 @@ if __name__ == '__main__':
         final_query_folder = f"{query_folder}/{label_size}" if label_size != '-1' else query_folder
         
         print(f"\tQuery Folder: {final_query_folder}")
-        query_files = glob.glob(f"{final_query_folder}/*.sub.grf") if args.dataset_name == 'DBLP' else glob.glob(f"{final_query_folder}/*")
+        query_files = glob.glob(f"{final_query_folder}/*.sub.grf") if args.dataset_name == 'DBLP' or args.dataset_name == 'web_Google' else glob.glob(f"{final_query_folder}/*")
+        if label_size == 'original_labels':
+            query_files.sort(key=lambda x: int(x.split('/')[-1].split('.')[0].split('_')[-1]))
+            print(f"\tQuery Files: {query_files}")
+        else:
+            query_files.sort(key=lambda x: int(x.split('/')[-1].split('.')[0].split('_')[-2]))
+            print(f"\tQuery Files: {query_files}")
         
+        # print(query_files)
         query_files.sort(key=lambda x: int(x.split('/')[-1].split('.')[0].split('_')[-1]) if 'original_labels' not in x else int(x.split('/')[-1].split('.')[0].split('_')[-1]))
-        
+        # print(query_files)
         
         # data file path
-        if args.dataset_name == 'DBLP':
+        if args.dataset_name == 'DBLP' or args.dataset_name == 'web_Google':
             if 'original_labels' in label_size:
-                data_path = f"{args.database_foder}/data.grf"
+                data_path = f"{args.database_folder}/data.grf"
             else:
                 label_num = int(label_size.split('_')[-1])
-                data_path = f"{args.database_foder}/data_{label_num}.grf"
+                data_path = f"{args.database_folder}/data_{label_num}.grf"
         else:
-            data_path = f"{args.database_foder}/data.graph"
+            data_path = f"{args.database_folder}/data.graph"
             
         for idx, query_file in enumerate(query_files):
-            qs = query_file.split('/')[4] if args.dataset_name == 'DBLP' else query_file.split('/')[-2] 
-            if args.dataset_name == 'DBLP':
+            qs = query_file.split('/')[4] if args.dataset_name == 'DBLP' or args.dataset_name == 'web_Google' else query_file.split('/')[-2] 
+            if args.dataset_name == 'DBLP' or args.dataset_name == 'web_Google':
                 qi = query_file.split('/')[-1].split('.')[0].split('_')[-2] if 'original_labels' not in query_file else query_file.split('/')[-1].split('.')[0].split('_')[-1] 
                 
                 lab_size = query_file.split('/')[-1].split('.')[0].split('_')[-1] if 'original_labels' not in query_file else 'original_labels'
@@ -170,7 +186,7 @@ if __name__ == '__main__':
                 print(f"\t\tQuery: {query_file} already tested")
             else:
                 # check for the previous label size
-                if args.dataset_name == 'DBLP':
+                if args.dataset_name == 'DBLP' or args.dataset_name == 'web_Google':
                     previous_label = LABEL_SIZE[label_indx - 1] if label_indx > 0 else None
                     if previous_label is not None:
                         previsous_label_size = previous_label.split('_')[-1]

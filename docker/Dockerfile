@@ -48,6 +48,7 @@ RUN echo "frosa:frosa" | chpasswd
 EXPOSE 22
 
 ENTRYPOINT service ssh start && bash
+RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
-RUN wget https://sourceware.org/pub/valgrind/valgrind-3.24.0.tar.bz2
-RUN tar xvf valgrind-3.24.0.tar.bz2 && cd valgrind-3.24.0 && ./configure && make && make install
+# RUN wget https://sourceware.org/pub/valgrind/valgrind-3.24.0.tar.bz2
+# RUN tar xvf valgrind-3.24.0.tar.bz2 && cd valgrind-3.24.0 && ./configure && make && make install

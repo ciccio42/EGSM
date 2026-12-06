@@ -6,5 +6,5 @@ CUDA_DEFINES =
 
 CUDA_INCLUDES = -I/graph-matching-analysis/baseline_algorithms/EGSM -I/usr/local/cuda-11.7/include
 
-CUDA_FLAGS = -O3 -DNDEBUG --generate-code=arch=compute_70,code=[compute_70,sm_70] -Xcompiler=-fPIC --generate-line-info -Xptxas=\"-v\" -DTHRUST_IGNORE_CUB_VERSION_CHECK -std=c++17
+CUDA_FLAGS = -O3 -DNDEBUG --generate-code=arch=compute_61,code=[compute_61,sm_61] -Xcompiler=-fPIC --generate-line-info -Xptxas=\"-v\" -DTHRUST_IGNORE_CUB_VERSION_CHECK -std=c++17
 

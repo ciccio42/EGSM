@@ -137,8 +137,8 @@ CMakeFiles/link.dir/clean:
 # Target rules for target CMakeFiles/EGSM.dir
 
 # All Build rule for target.
-CMakeFiles/EGSM.dir/all: CMakeFiles/nd.dir/all
 CMakeFiles/EGSM.dir/all: CMakeFiles/link.dir/all
+CMakeFiles/EGSM.dir/all: CMakeFiles/nd.dir/all
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/EGSM.dir/build.make CMakeFiles/EGSM.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/EGSM.dir/build.make CMakeFiles/EGSM.dir/build
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/graph-matching-analysis/baseline_algorithms/EGSM/build/CMakeFiles --progress-num=1,2,3,4,5 "Built target EGSM"

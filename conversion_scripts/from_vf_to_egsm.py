@@ -2,6 +2,7 @@ import argparse
 import glob
 import os
 from collections import OrderedDict
+from collections import defaultdict
 
 
 def convert(src_file_path, dest_file_path):
@@ -13,10 +14,8 @@ def convert(src_file_path, dest_file_path):
         lines = f.readlines()
 
         num_nodes = 0
-        # num_edges = 0
         nodes_dict = OrderedDict()
-        edges_dict = OrderedDict()
-        node_degree = OrderedDict()
+        edges = set()
         num_edges = 0
         
         for line_indx, line in enumerate(lines):
@@ -25,40 +24,55 @@ def convert(src_file_path, dest_file_path):
                 print(f"Number of nodes: {num_nodes}")
             
             elif(line_indx - 1) < num_nodes:
-                line_elements = line.split(' ')  
-                vertex_label = int(line_elements[1].split('\n')[0])  
-                nodes_dict[int(line_elements[0])] = vertex_label # id, label 
+                line_elements = line.split(' ')
+                vertex_label = int(line_elements[1].split('\n')[0])
+                nodes_dict[int(line_elements[0])] = vertex_label # id, label
             
             line_elements = line.split(' ')
             if ((line_indx - 1) >= num_nodes and (len(line_elements) == 1)):
+                # original file may report number of edges here; we'll rebuild the
+                # actual number after deduplication
                 num_edges += int(line_elements[0])
+            
+            
+            # EGSM treats every edge as undirected internally. Store each edge
+            # canonically so output adjacency lists remain sorted after loading.
             elif ((line_indx - 1) >= num_nodes and (len(line_elements) == 2)):
-                if edges_dict.get(int(line_elements[0]), None) is None:
-                    edges_dict[int(line_elements[0])] = []
-                edges_dict[int(line_elements[0])].append(int(line_elements[1].split('\n')[0])) # src, dest
-                
-                node_degree[int(line_elements[0])] = node_degree.get(int(line_elements[0]), 0) + 1
-                node_degree[int(line_elements[1])] = node_degree.get(int(line_elements[1]), 0) + 1
-                
-                # DBPL is undirected graph, GSI uses directed edges
-                # if edges_dict.get(int(line_elements[1]), None) is None:
-                #     edges_dict[int(line_elements[1])] = []
-                # edges_dict[int(line_elements[1])].append(int(line_elements[0])) # dest, src
-                
+                src = int(line_elements[0])
+                dest = int(line_elements[1].split('\n')[0])
+
+                if src == dest:
+                    edge = (src, dest)
+                else:
+                    edge = (min(src, dest), max(src, dest))
+                edges.add(edge)
     # print(edges_dict) 
     # start convertion
+    print(f"Writing to file {dest_file_path}")
+
+    # recompute num_edges after deduplication
+    actual_num_edges = len(edges)
+
+    node_degree = defaultdict(int)
+    for src, dest in edges:
+        if src == dest:
+            node_degree[src] += 1
+        else:
+            node_degree[src] += 1
+            node_degree[dest] += 1
+
     with open(dest_file_path, 'w') as f:
-        
-        f.write(f"t {num_nodes} {num_edges}\n")
-        
+        # EGSM expects: t N M
+        f.write(f"t {num_nodes} {actual_num_edges}\n")
+
+        # write vertices; ensure degree is present for isolated vertices
         for node_id, node_label in nodes_dict.items():
-            f.write(f"v {node_id} {node_label} {node_degree[node_id]}\n")
-            
-        for src in edges_dict.keys():
-            for dest in edges_dict[src]:
-                f.write(f"e {src} {dest}\n")
-                
-    f.close()
+            degree = node_degree.get(node_id, 0)
+            f.write(f"v {node_id} {node_label} {degree}\n")
+
+        # write edges sorted in ascending order (by src, then dest)
+        for src, dest in sorted(edges):
+            f.write(f"e {src} {dest}\n")
         
 
 
@@ -72,9 +86,16 @@ if __name__ == '__main__':
                         default='')
     args = parser.parse_args()
 
-    print(f"Loading files from {args.src_folder_path}")
+    print(f"Loading files from {os.path.join(args.src_folder_path, args.graph_path)}")
     src_graph_paths = glob.glob(os.path.join(
         args.src_folder_path, args.graph_path, "*.grf"))
+    
+    if args.graph_path != '':
+        if "original_labels" in args.graph_path:
+            src_graph_paths.sort(key=lambda x: (int(x.split('/')[-1].split('.sub.grf')[0].split('_')[-1])))
+        else:
+            src_graph_paths.sort(key=lambda x: (int(x.split('/')[-1].split('connected_query_')[-1].split('_')[0])))
+    
     print(src_graph_paths)
 
     out_folder = os.path.join(os.path.join(

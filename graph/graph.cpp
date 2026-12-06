@@ -5,25 +5,20 @@
 
 #include "graph/graph.h"
 
+Graph::Graph(std::string path, std::unordered_map<uint32_t, uint32_t> &label_map)
+    : vcount_(0), ecount_(0)
 
-Graph::Graph(std::string path, std::unordered_map<uint32_t, uint32_t>& label_map)
-: vcount_(0)
-, ecount_(0)
+      ,
+      vlabels_(nullptr), vdegs_(nullptr), lcount_(0u), lfreq_max_(0u), deg_max_(0u)
 
-, vlabels_(nullptr)
-, vdegs_(nullptr)
-, lcount_(0u)
-, lfreq_max_(0u)
-, deg_max_(0u)
+      ,
+      offsets_(nullptr), neighbors_(nullptr)
 
-, offsets_(nullptr)
-, neighbors_(nullptr)
-
-, vlabel_freq_()
-, elabel_freq_()
+      ,
+      vlabel_freq_(), elabel_freq_()
 {
     std::ifstream ifs(path);
-    if(ifs.fail())
+    if (ifs.fail())
     {
         std::cout << path << " File not exist!\n";
         exit(-1);
@@ -34,11 +29,11 @@ Graph::Graph(std::string path, std::unordered_map<uint32_t, uint32_t>& label_map
 
     char type;
     ifs >> type >> vcount_ >> ecount_;
-    if (set_label_map && (vcount_ > 16 || ecount_ > 32))
-    {
-        std::cout << "The query graph should have at most 16 vertices and 32 edges.\n";
-        exit(-1);
-    }
+    // if (set_label_map && (vcount_ > 16 || ecount_ > 32))
+    // {
+    //     std::cout << "The query graph should have at most 16 vertices and 32 edges.\n";
+    //     exit(-1);
+    // }
 
     vlabels_ = new uint32_t[vcount_];
     vdegs_ = new uint32_t[vcount_];
@@ -46,7 +41,7 @@ Graph::Graph(std::string path, std::unordered_map<uint32_t, uint32_t>& label_map
     offsets_[0] = 0u;
     neighbors_ = new uint32_t[ecount_ * 2 + 1];
 
-    uint32_t* neighbors_offset = new uint32_t[vcount_]();
+    uint32_t *neighbors_offset = new uint32_t[vcount_]();
 
     while (ifs >> type)
     {
@@ -97,7 +92,7 @@ Graph::Graph(std::string path, std::unordered_map<uint32_t, uint32_t>& label_map
         {
             uint32_t from_id, to_id;
             ifs >> from_id >> to_id;
-            
+
             uint32_t offset = offsets_[from_id] + neighbors_offset[from_id];
             neighbors_[offset] = to_id;
 
@@ -111,28 +106,29 @@ Graph::Graph(std::string path, std::unordered_map<uint32_t, uint32_t>& label_map
             {
                 elabel_freq_[{vlabels_[from_id], vlabels_[to_id]}] = 0;
             }
-            elabel_freq_[{vlabels_[from_id], vlabels_[to_id]}] ++;
+            elabel_freq_[{vlabels_[from_id], vlabels_[to_id]}]++;
             if (elabel_freq_.find({vlabels_[to_id], vlabels_[from_id]}) == elabel_freq_.end())
             {
                 elabel_freq_[{vlabels_[to_id], vlabels_[from_id]}] = 0;
             }
-            elabel_freq_[{vlabels_[to_id], vlabels_[from_id]}] ++;
+            elabel_freq_[{vlabels_[to_id], vlabels_[from_id]}]++;
         }
     }
     ifs.close();
 
-    lcount_ = std::max_element(vlabel_freq_.begin(), vlabel_freq_.end(), 
-        [](const auto& v1, const auto& v2)
-        {
-            return v1.first < v2.first;
-        }
-    )->first + 1;
-    lfreq_max_ = std::max_element(vlabel_freq_.begin(), vlabel_freq_.end(), 
-        [](const auto& v1, const auto& v2)
-        {
-            return v1.second < v2.second;
-        }
-    )->second;
+    lcount_ = std::max_element(vlabel_freq_.begin(), vlabel_freq_.end(),
+                               [](const auto &v1, const auto &v2)
+                               {
+                                   return v1.first < v2.first;
+                               })
+                  ->first +
+              1;
+    lfreq_max_ = std::max_element(vlabel_freq_.begin(), vlabel_freq_.end(),
+                                  [](const auto &v1, const auto &v2)
+                                  {
+                                      return v1.second < v2.second;
+                                  })
+                     ->second;
 
     delete[] neighbors_offset;
 }
@@ -145,15 +141,14 @@ Graph::~Graph()
     delete[] neighbors_;
 }
 
-
-void GraphUtils::Set(const Graph& g)
+void GraphUtils::Set(const Graph &g)
 {
     std::fill(eidx_, eidx_ + g.vcount_ * g.vcount_, UINT8_MAX);
     uint8_t edge_pos = 0u;
 
     for (uint32_t u = 0u; u < g.vcount_; u++)
     {
-        for (uint32_t offset = g.offsets_[u]; offset < g.offsets_[u + 1]; offset ++)
+        for (uint32_t offset = g.offsets_[u]; offset < g.offsets_[u + 1]; offset++)
         {
             const uint32_t u_other = g.neighbors_[offset];
 
